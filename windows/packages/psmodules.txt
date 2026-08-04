@@ -1,0 +1,6 @@
+# PowerShell modules (PSGallery). One per line, # for comments.
+# Install with: .\install.ps1 -Packages
+posh-git
+Terminal-Icons
+PSFzf
+PSReadLine

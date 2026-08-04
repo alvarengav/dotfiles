@@ -1,0 +1,3 @@
+# Scoop buckets to add before installing scoop.txt.
+main
+nerd-fonts

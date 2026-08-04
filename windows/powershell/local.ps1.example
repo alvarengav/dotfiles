@@ -1,0 +1,21 @@
+# Per-machine configuration. NOT tracked by git (see .gitignore).
+#
+# Copy this file to local.ps1 and fill in the real values:
+#   Copy-Item local.ps1.example local.ps1
+#
+# Everything that must never reach GitHub goes here: internal hostnames,
+# instance IDs, machine-specific paths, tokens.
+
+# Database tunnel over SSM (used by functions/ssm-db.ps1).
+$DotfilesSsmConfig = @{
+	AwsProfile         = 'my-aws-profile'
+	Target             = 'i-0000000000000000'
+	DefaultEnvironment = 'dev'
+	LocalPort          = 15432
+	RemotePort         = 3306
+	Hosts              = @{
+		dev     = 'my-db-dev.xxxxxxxx.us-west-2.rds.amazonaws.com'
+		staging = 'my-db-staging.xxxxxxxx.us-west-2.rds.amazonaws.com'
+		prod    = 'my-db-prod.xxxxxxxx.us-west-2.rds.amazonaws.com'
+	}
+}

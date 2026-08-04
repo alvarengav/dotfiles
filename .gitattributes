@@ -1,0 +1,8 @@
+# Normalize to LF in the repo and on checkout. This repo is consumed from both
+# Windows and Linux; PowerShell 7 reads LF fine, and shell scripts require it.
+* text=auto eol=lf
+
+# Never let these be rewritten.
+*.png binary
+*.ttf binary
+*.otf binary

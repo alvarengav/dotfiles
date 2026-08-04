@@ -1,0 +1,14 @@
+# Per-machine configuration: internal hostnames, instance IDs, tokens, local paths.
+# Must never leave the machine.
+local.ps1
+local.sh
+*.local
+
+# Backups created by install.ps1 before it replaces anything.
+*.dotfiles-backup
+*.dotfiles-backup.*
+
+# OS noise
+desktop.ini
+Thumbs.db
+.DS_Store

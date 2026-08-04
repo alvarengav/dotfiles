@@ -1,0 +1,5 @@
+# Exact winget package IDs. One per line, # for comments.
+# Install with: .\install.ps1 -Packages
+JanDeDobbeleer.OhMyPosh
+ajeetdsouza.zoxide
+junegunn.fzf

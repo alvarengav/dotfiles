@@ -1,0 +1,16 @@
+# Git configuration shared between Windows and Linux.
+#
+# This does NOT replace ~/.gitconfig: install.ps1 appends an [include] entry that
+# points here. That keeps your identity (user.name, user.email) and credential
+# helpers in ~/.gitconfig, outside the repo.
+
+[alias]
+	st = status
+	s = status -s
+	co = checkout
+	sw = switch
+	swc = switch -c
+	rs = restore
+	rss = restore --staged
+	last = log -1 HEAD
+	undo = reset --soft HEAD~1
