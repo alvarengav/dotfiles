@@ -20,5 +20,15 @@ foreach ($file in Get-ChildItem -Path (Join-Path $DotfilesPS 'functions\*.ps1') 
 	. $file.FullName
 }
 
+# Same one-file-per-function convention, but untracked: for work- or machine-specific
+# functions that should not be published. Guarded by Test-Path so it costs nothing when
+# the directory does not exist.
+$LocalFunctions = Join-Path $DotfilesPS 'functions.local'
+if (Test-Path $LocalFunctions) {
+	foreach ($file in Get-ChildItem -Path (Join-Path $LocalFunctions '*.ps1')) {
+		. $file.FullName
+	}
+}
+
 $LocalProfile = Join-Path $DotfilesPS 'local.ps1'
 if (Test-Path $LocalProfile) { . $LocalProfile }

@@ -79,9 +79,39 @@ gsudo pwsh -File .\install.ps1
   define load order.
 - **Machine-specific or private:** put it in `local.ps1`, which is gitignored. It loads
   last, so it can override anything.
+- **A function that must not be published:** put it in `functions.local/`, which is
+  gitignored and follows the same one-file-per-function convention.
 
 Every config block checks whether its tool exists before using it, so the profile does
 not break on a machine where `-Packages` has not run yet.
+
+## Startup cost
+
+Measured on this machine, median of 7 runs, wall clock for `pwsh -Command exit`:
+
+| | |
+| --- | --- |
+| `pwsh -NoProfile` (floor) | 191 ms |
+| with this profile | **1,066 ms** |
+| with the previous monolithic profile | 2,713 ms |
+
+The three expensive modules are not imported at startup. They are loaded the first time
+you actually use them, which is where the 1.6 s came from:
+
+| Module | Import cost | Loaded on |
+| --- | --- | --- |
+| Terminal-Icons | ~765 ms | first `ls` / `dir` / `ll` |
+| posh-git | ~727 ms | first Tab on a `git` command |
+| PSFzf | ~434 ms | first `Ctrl+f` / `Ctrl+r` |
+
+What remains is mostly oh-my-posh (~400 ms). Its generated init script builds a 16 KB
+dynamic module and spawns the binary a second time for a session UUID, so that cost is
+internal to oh-my-posh and cannot be trimmed without patching a file it regenerates on
+every upgrade. A different prompt engine is the only way lower.
+
+**Scaling note:** each file under `functions/` costs about 24 ms to dot-source, measured
+at 1, 5, 20 and 50 files. Fine at three; past roughly ten it is worth concatenating them
+into one generated file at install time and dot-sourcing that instead.
 
 ## What is not tracked
 

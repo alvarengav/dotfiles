@@ -6,5 +6,6 @@ function ll {
 		[string]$Path = '.'
 	)
 
+	Import-TerminalIconsIfNeeded   # defined in 50-listing.ps1
 	Get-ChildItem -Path $Path -Force
 }

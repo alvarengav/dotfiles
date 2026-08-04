@@ -4,6 +4,9 @@ local.ps1
 local.sh
 *.local
 
+# Work- or machine-specific functions, same convention as functions/.
+functions.local/
+
 # Backups created by install.ps1 before it replaces anything.
 *.dotfiles-backup
 *.dotfiles-backup.*
