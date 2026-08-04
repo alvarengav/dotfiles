@@ -8,8 +8,9 @@
 #
 # To add a function: create functions/my-function.ps1. This file never needs to change.
 
-$DotfilesPS   = $PSScriptRoot
-$DotfilesRoot = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
+# $PSScriptRoot is the directory of this file as it was invoked. $PROFILE dot-sources
+# it by real path, so this is the repo directory and the siblings below are found.
+$DotfilesPS = $PSScriptRoot
 
 foreach ($file in Get-ChildItem -Path (Join-Path $DotfilesPS '[0-9][0-9]-*.ps1') | Sort-Object Name) {
 	. $file.FullName
