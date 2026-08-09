@@ -124,9 +124,14 @@ git log -p -- windows/powershell/local.ps1   # must print nothing
 
 ## Portability notes
 
-- **Font:** Windows Terminal uses `CaskaydiaMono Nerd Font Mono`. It is not on winget;
-  it comes from scoop's `nerd-fonts` bucket and is listed in `packages/scoop.txt`.
-  Without that font, oh-my-posh glyphs render as boxes.
+- **Font:** Windows Terminal uses `CaskaydiaMono Nerd Font Mono`, which carries the
+  glyphs the oh-my-posh prompt draws with. Without it the prompt renders as boxes.
+  `install.ps1 -Packages` installs it with `oh-my-posh font install CascadiaCode` —
+  per-user, no admin needed. Note that GDI tools (including
+  `[System.Drawing.Text.InstalledFontCollection]`) report the abbreviated legacy family
+  names `CaskaydiaMono NF` / `NFM` / `NFP` and will not show the configured face name;
+  Windows Terminal resolves the full typographic name through DirectWrite, so that
+  mismatch is expected and not a problem.
 - **Windows Terminal settings:** file symlinks need administrator rights on Windows, so
   an unelevated `install.ps1` leaves `settings.json` as a copy, and changes made in the
   Terminal UI never reach the repo. Fix it once with

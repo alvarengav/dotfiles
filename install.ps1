@@ -257,6 +257,36 @@ function Install-Packages {
 			Install-Module -Name $module -Scope CurrentUser -Force -AllowClobber
 		}
 	}
+
+	Install-NerdFont
+}
+
+# The face configured in Windows Terminal ("CaskaydiaMono Nerd Font Mono") carries the
+# glyphs the oh-my-posh prompt draws with. Without it the prompt renders as boxes.
+#
+# It is installed through oh-my-posh rather than scoop: oh-my-posh is already a
+# dependency, installs fonts per-user without admin, and is what actually put the font
+# on the machine this repo was built from.
+function Install-NerdFont {
+	Write-Step 'Nerd Font'
+
+	$fontKey = 'HKCU:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Fonts'
+	$present = (Get-ItemProperty -Path $fontKey -ErrorAction SilentlyContinue).PSObject.Properties.Name |
+		Where-Object { $_ -like '*Caskaydia*' }
+
+	if ($present) {
+		Write-Skip "CascadiaCode Nerd Font already installed ($($present.Count) faces)"
+		return
+	}
+
+	if (-not (Get-Command oh-my-posh -ErrorAction SilentlyContinue)) {
+		Write-Warn 'oh-my-posh not on PATH yet; rerun -Packages after it installs.'
+		return
+	}
+
+	if ($PSCmdlet.ShouldProcess('CascadiaCode Nerd Font', 'oh-my-posh font install')) {
+		oh-my-posh font install CascadiaCode
+	}
 }
 
 # ------------------------------------------------------------------------------- main

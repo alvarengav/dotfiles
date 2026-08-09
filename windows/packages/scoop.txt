@@ -6,8 +6,3 @@ gcc
 gsudo
 jq
 neovim
-
-# Font used by Windows Terminal ("CaskaydiaMono Nerd Font Mono").
-# Without it, oh-my-posh prompt glyphs render as boxes.
-# Not available on winget; comes from the nerd-fonts bucket.
-CascadiaCode-NF-Mono
