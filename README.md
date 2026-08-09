@@ -127,12 +127,12 @@ git log -p -- windows/powershell/local.ps1   # must print nothing
 - **Font:** Windows Terminal uses `CaskaydiaMono Nerd Font Mono`. It is not on winget;
   it comes from scoop's `nerd-fonts` bucket and is listed in `packages/scoop.txt`.
   Without that font, oh-my-posh glyphs render as boxes.
-- **Windows Terminal settings:** if `install.ps1` ran unelevated, `settings.json` is a
-  copy, so changes made in the Terminal UI do **not** reach the repo. Run
-  `Sync-TerminalSettings` to capture them before committing, or run `install.ps1`
-  elevated once to make it a symlink and have it sync by itself. Sync **before**
-  linking: linking backs up and replaces the live file, so UI changes made since the
-  last sync would only survive in the backup.
+- **Windows Terminal settings:** file symlinks need administrator rights on Windows, so
+  an unelevated `install.ps1` leaves `settings.json` as a copy, and changes made in the
+  Terminal UI never reach the repo. Fix it once with
+  `gsudo pwsh -File install.ps1`; from then on Terminal writes straight into the repo.
+  Until then, `Sync-TerminalSettings` copies the live file back. `install.ps1` warns
+  before replacing a file whose contents differ, and always leaves a backup.
 - **Windows Terminal profiles:** GUIDs for the standard dynamic profiles (Windows
   PowerShell, cmd, PowerShell 7, WSL) are deterministic and transfer cleanly. The
   Visual Studio and `VSDebugConsole` ones depend on what is installed, so on a new

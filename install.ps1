@@ -103,6 +103,17 @@ function Install-Link {
 		}
 	}
 
+	# Both branches below replace whatever is at $Target with the repo version, so warn
+	# first when the two differ. That difference is usually edits made through the app's
+	# own UI that were never captured here. Checked before the branch because the
+	# unelevated copy path overwrites just as thoroughly as the symlink path.
+	$current = if (Test-Path -LiteralPath $Target) { Get-Item -LiteralPath $Target -Force } else { $null }
+	if ($current -and -not $current.LinkType -and -not $current.PSIsContainer -and
+		(Get-FileHash -LiteralPath $Target).Hash -ne (Get-FileHash -LiteralPath $Source).Hash) {
+		Write-Warn 'The file being replaced differs from the repo version.'
+		Write-Warn 'The repo version wins; the current one is kept in the backup.'
+	}
+
 	if ($Type -eq 'SymbolicLink' -and -not (Test-Elevated)) {
 		Write-Warn "$Target needs a file symlink, which requires administrator rights."
 		Write-Warn 'Copying the file instead. To link it for real:'
