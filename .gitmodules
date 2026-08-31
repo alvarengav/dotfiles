@@ -1,0 +1,6 @@
+[submodule "linux/shell/omz-custom/plugins/zsh-autosuggestions"]
+	path = linux/shell/omz-custom/plugins/zsh-autosuggestions
+	url = https://github.com/zsh-users/zsh-autosuggestions.git
+[submodule "linux/tmux/upstream"]
+	path = linux/tmux/upstream
+	url = https://github.com/gpakosz/.tmux.git

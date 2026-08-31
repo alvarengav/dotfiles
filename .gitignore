@@ -1,8 +1,12 @@
 # Per-machine configuration: internal hostnames, instance IDs, tokens, local paths.
 # Must never leave the machine.
 local.ps1
-local.sh
 *.local
+
+# Exception: oh-my-tmux uses the .local suffix for the customization file that IS
+# meant to be tracked, the opposite of what *.local means above. The name is
+# fixed by upstream, so this collision is resolved here rather than by renaming.
+!linux/tmux/tmux.conf.local
 
 # Work- or machine-specific functions, same convention as functions/.
 functions.local/

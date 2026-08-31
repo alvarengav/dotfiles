@@ -1,0 +1,8 @@
+# Global gitignore, shared between Windows and Linux.
+# Wired up by install.sh as core.excludesFile. install.ps1 does not set
+# core.excludesFile yet (it only adds shared/git/gitconfig via include.path),
+# so on Windows these rules are not applied.
+
+# Claude Code writes per-machine state here; neither belongs in a project.
+**/.claude/settings.local.json
+**/.claude/.cc-writes/

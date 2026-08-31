@@ -1,0 +1,29 @@
+# Reference list: every package the terminal configuration references, and why.
+# install.sh does NOT read this file or install anything -- installing is the
+# machine owner's job, from whatever source they prefer.
+#
+# One way to install the lot:
+#   sudo apt update
+#   grep -vE '^\s*#|^\s*$' linux/packages/apt.txt | xargs sudo apt-get install -y
+
+# --- required: the configuration breaks or misbehaves without these ---
+
+# the shell everything under linux/shell/ configures
+zsh
+# cloning, submodules, and the include.path / core.excludesFile wiring
+git
+# the oh-my-zsh install command in the README uses it
+curl
+# linux/tmux/ is its configuration
+tmux
+# zshrc sets EDITOR=vim; its configuration arrives with the vimrc migration
+vim
+# the fzf plugin in zshrc's plugin list prints a startup error without it
+fzf
+
+# --- optional: referenced by guarded aliases; absent = dormant, not broken ---
+
+# alias bat=batcat (Debian renames the binary)
+bat
+# alias fd=fdfind (same)
+fd-find
