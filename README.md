@@ -1,9 +1,9 @@
 # dotfiles
 
-Shell and tooling configuration. Windows is complete today; the layout already
-accounts for Linux.
+Shell and tooling configuration for Windows and Linux. Each side has its own
+bootstrap — `install.ps1` and `install.sh` — over one shared configuration.
 
-## Install on a new machine
+## Install on Windows
 
 Prerequisites that cannot be automated (they are what install everything else):
 [Git](https://git-scm.com/download/win), [PowerShell 7+](https://aka.ms/powershell),
@@ -18,6 +18,33 @@ cd "$HOME\.dotfiles"
 
 Then edit `windows/powershell/local.ps1` with that machine's values
 (see `local.ps1.example`) and open a new terminal.
+
+## Install on Linux
+
+Dependencies — the configuration references these and nothing else (each one's
+reason is next to its name in [`linux/packages/apt.txt`](linux/packages/apt.txt)):
+
+```
+zsh  git  curl  tmux  vim  fzf      required
+bat  fd-find  lazydocker            optional — guarded aliases, dormant if absent
+```
+
+plus [oh-my-zsh](https://ohmyz.sh). One caveat there: once `~/.zshrc` exists,
+install oh-my-zsh with `KEEP_ZSHRC=yes` or its installer replaces the file —
+`install.sh` warns with the exact command if it is missing.
+
+```sh
+git clone --recurse-submodules https://github.com/<user>/dotfiles.git "$HOME/.dotfiles"
+cd "$HOME/.dotfiles" && ./install.sh
+```
+
+`install.sh` links the configuration into place and installs nothing — what runs
+on the machine is yours to install, from whatever source you prefer. `--what-if`
+previews every action; missing dependencies produce warnings, not failures.
+Machine-specific lines (nvm, pyenv, work variables) live in `~/.zshrc` **below**
+the stub's `source` line, where tool installers append them on their own;
+`install.sh` never touches anything below that line. See
+[`linux/README.md`](linux/README.md) for what goes where.
 
 ## How it works
 
@@ -48,11 +75,25 @@ Directory junctions (nvim) do **not** require admin. File symlinks (Windows Term
 gsudo pwsh -File .\install.ps1
 ```
 
+### Linux
+
+`install.sh` bridges the same kind of fixed paths. There is no privileges wrinkle to
+match the one above: Linux symlinks never need elevation.
+
+| Source (repo) | Target (fixed path) | Method |
+| --- | --- | --- |
+| `linux/shell/zshrc` | `~/.zshrc` | stub |
+| `linux/tmux/upstream/.tmux.conf` | `~/.tmux.conf` | symlink |
+| `linux/tmux/tmux.conf.local` | `~/.tmux.conf.local` | symlink |
+| `shared/git/gitconfig` | `~/.gitconfig` | `include.path` |
+| `shared/git/ignore` | `~/.gitconfig` | `core.excludesFile` |
+
 ## Layout
 
 ```
 .dotfiles/
 ├── install.ps1                  Windows bootstrap (self-locating, supports -WhatIf)
+├── install.sh                   Linux bootstrap (self-locating, supports --what-if)
 ├── shared/                      identical on Windows and Linux
 │   ├── git/gitconfig            git aliases
 │   └── nvim/                    LazyVim configuration
@@ -68,7 +109,10 @@ gsudo pwsh -File .\install.ps1
 │   │   └── local.ps1.example
 │   ├── terminal/settings.json
 │   └── packages/                scoop, winget, PowerShell modules
-└── linux/                       not written yet
+└── linux/
+    ├── shell/               zshrc, omz-custom/ (ZSH_CUSTOM)
+    ├── tmux/                oh-my-tmux submodule + our tmux.conf.local
+    └── packages/            reference lists (apt.txt, brew.txt) — not installed by install.sh
 ```
 
 ### Adding configuration
@@ -115,8 +159,9 @@ into one generated file at install time and dot-sourcing that instead.
 
 ## What is not tracked
 
-`local.ps1` holds internal hostnames, instance IDs and machine paths. It is in
-`.gitignore` on purpose. Before making this repo public, confirm none of that leaked:
+`local.ps1` holds internal hostnames, instance IDs and
+machine paths. Both are in `.gitignore` on purpose. Before making this repo public,
+confirm neither leaked:
 
 ```powershell
 git log -p -- windows/powershell/local.ps1   # must print nothing
