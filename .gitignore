@@ -1,6 +1,7 @@
 # Per-machine configuration: internal hostnames, instance IDs, tokens, local paths.
 # Must never leave the machine.
 local.ps1
+local.zsh
 *.local
 
 # Exception: oh-my-tmux uses the .local suffix for the customization file that IS

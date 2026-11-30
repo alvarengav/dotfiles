@@ -193,7 +193,37 @@ itself.
 in zsh, `${${(%):-%x}:A:h}` is the absolute directory of the file currently
 being sourced.
 
-### `local.sh` removed — machine bootstrapping is not terminal configuration (2026-08-30)
+### `local.zsh` holds private values the repo's own functions read (2026-11-18)
+
+**Narrows the ruling below.** Its reasoning holds for what it was about: tool
+bootstrapping (nvm, pyenv, certs) is written by each tool's installer, so it
+stays in `~/.zshrc` below the stub's `source` line. But its last sentence —
+nothing machine-specific in the repo, not even gitignored — also caught a
+different kind of value, and `ssm-db` exposed it.
+
+The test is **who reads the value**. An external tool's variables belong to
+the machine. A value read by a function *this repo* ships — `ssm-db`'s
+hostnames, instance ID and AWS profile — is part of the repo's contract: its
+shape belongs in the repo, documented by an example, exactly as Windows does
+with `local.ps1` / `local.ps1.example`.
+
+So Linux mirrors Windows for that category only:
+
+- `linux/shell/local.zsh`, gitignored, sourced last by `zshrc` when present —
+  the same position `local.ps1` has in `profile.ps1`.
+- `linux/shell/local.zsh.example`, tracked, shows the expected shape.
+- `install.sh` creates `local.zsh` from the example when missing and warns that
+  it holds placeholders, as `install.ps1` does.
+
+Tool bootstrapping must not drift into `local.zsh`; that is the failure that
+removed `local.sh`. If a line is written by an installer, it goes in `~/.zshrc`.
+
+Rejected: keeping these values in `~/.zshrc` too. It works, but the shape of the
+configuration a tracked function needs would live only in a comment, a new
+machine would rebuild it from memory, and the two operating systems would
+follow different models for the same function.
+
+### `local.sh` removed — machine bootstrapping is not terminal configuration (2026-08-30; narrowed, see above)
 
 **Reversed.** The section below describes the original `local.sh` design; it
 was built and then removed by the owner's ruling. The line it drew was wrong:
@@ -300,7 +330,7 @@ What replaced it:
 ```
 .dotfiles/
 ├── install.ps1                  (existing)
-├── install.sh                   new — same contract, links and copies nothing
+├── install.sh                   new — links; copies only local.zsh from its example
 ├── shared/
 │   ├── git/
 │   │   ├── gitconfig            (existing)
@@ -312,10 +342,12 @@ What replaced it:
 ├── linux/
 │   ├── shell/
 │   │   ├── zshrc                skeleton: theme, plugins, EDITOR, sources below
-│   │   ├── local.sh             (gitignored) pyenv, brew, uv, openclaw, certs
-│   │   ├── local.sh.example
+│   │   ├── local.zsh            (gitignored) private values repo functions read
+│   │   ├── local.zsh.example
 │   │   └── omz-custom/          ZSH_CUSTOM points here
 │   │       ├── aliases.zsh      from ~/.oh-my-zsh/custom/aliases.zsh
+│   │       ├── functions.zsh    autoloads everything in functions/
+│   │       ├── functions/       one file per function (ssm-db)
 │   │       └── plugins/zsh-autosuggestions/   submodule
 │   ├── tmux/
 │   │   ├── upstream/            gpakosz/.tmux as a submodule
@@ -399,7 +431,7 @@ Evidence required before calling the migration done:
    populated. Run this in a real terminal, not `vim -es`: batch mode starts with
    `'compatible'` set, which breaks line continuations and produces `E723`/`E10`
    errors that do not occur in normal use.
-5. A fresh `zsh -i -c exit` prints no errors with `local.sh` absent — the proof
+5. A fresh `zsh -i -c exit` prints no errors with `local.zsh` absent — the proof
    that nothing machine-specific leaked into the tracked `zshrc`.
 6. `tmux new -d && tmux list-keys | head` works against the linked config.
 

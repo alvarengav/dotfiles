@@ -1,29 +1,37 @@
-# Reference list: every package the terminal configuration references, and why.
-# install.sh does NOT read this file or install anything -- installing is the
-# machine owner's job, from whatever source they prefer.
+# Apt names for what the terminal configuration references -- a convenience,
+# not input: install.sh does NOT read this file or install anything. Install
+# what you use, from whatever source you prefer; linux/README.md says what
+# each one enables and what happens without it.
+#
+# Left out on purpose, because how they are installed varies (vendor repos,
+# version managers): docker, go, dotnet, aws CLI v2, session-manager-plugin.
 #
 # One way to install the lot:
 #   sudo apt update
 #   grep -vE '^\s*#|^\s*$' linux/packages/apt.txt | xargs sudo apt-get install -y
 
-# --- required: the configuration breaks or misbehaves without these ---
+# --- required ---
 
-# the shell everything under linux/shell/ configures
+# the shell everything under linux/shell/ configures (>= 5.8)
 zsh
-# cloning, submodules, and the include.path / core.excludesFile wiring
+# clone, submodules, the include.path wiring, the git aliases (>= 2.30)
 git
-# the oh-my-zsh install command in the README uses it
+
+# --- optional: the configuration is ready for these; absent, nothing breaks ---
+
+# the oh-my-zsh install command in the README
 curl
-# linux/tmux/ is its configuration
+# linux/tmux/ is its configuration (>= 2.6)
 tmux
-# zshrc sets EDITOR=vim; its configuration arrives with the vimrc migration
+# zshrc sets EDITOR=vim
 vim
-# the fzf plugin in zshrc's plugin list prints a startup error without it
+# the fzf plugin; zshrc loads it only when fzf is installed
 fzf
-
-# --- optional: referenced by guarded aliases; absent = dormant, not broken ---
-
 # alias bat=batcat (Debian renames the binary)
 bat
 # alias fd=fdfind (same)
 fd-find
+# the git-extras plugin's completions
+git-extras
+# als, from the aliases plugin
+python3

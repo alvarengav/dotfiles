@@ -25,8 +25,9 @@ Linux bootstrap for this dotfiles repo. Links configuration; installs nothing.
   ./install.sh --what-if     preview, change nothing
   ./install.sh               create the links
 
-Dependencies (zsh, oh-my-zsh, the tools in linux/packages/) are installed by
-you, from whatever source you prefer. The script warns about what is missing.
+Dependencies are installed by you, from whatever source you prefer; see
+linux/README.md for what each one enables. The script warns when zsh or
+oh-my-zsh, the two it cannot do without, is missing.
 EOF
 }
 
@@ -45,6 +46,23 @@ skip() { printf '    [skip] %s\n' "$1"; }
 warn() { printf '    [!!]   %s\n' "$1" >&2; }
 run()  { if [ "$WHATIF" -eq 1 ]; then printf '    [what-if] %s\n' "$*"; else "$@"; fi; }
 
+# Prints a backup name for <path> that nothing occupies yet.
+backup_name() {
+  local path="$1" stamp backup n
+  stamp="$(date +%Y%m%d-%H%M%S)"
+  backup="${path}.dotfiles-backup.${stamp}"
+
+  # The stamp has one-second resolution. Two backups of the same path inside one
+  # second would compute the same name, and `mv` would destroy the first -- the
+  # user's original file, which is the one thing a backup exists to keep.
+  n=1
+  while [ -e "$backup" ] || [ -L "$backup" ]; do
+    backup="${path}.dotfiles-backup.${stamp}.${n}"
+    n=$((n + 1))
+  done
+  printf '%s' "$backup"
+}
+
 # Moves an existing target aside. Returns without doing anything when there is
 # nothing there. Tests -L as well as -e: a dangling symlink is invisible to -e,
 # and leaving one in place would make the later `ln -s` fail.
@@ -52,19 +70,8 @@ backup_item() {
   local path="$1"
   [ -e "$path" ] || [ -L "$path" ] || return 0
 
-  local stamp backup n
-  stamp="$(date +%Y%m%d-%H%M%S)"
-  backup="${path}.dotfiles-backup.${stamp}"
-
-  # The stamp has one-second resolution. Two backups of the same path inside one
-  # second would compute the same name, and `mv` would destroy the first -- the
-  # user's original file, which is the one thing this function exists to keep.
-  n=1
-  while [ -e "$backup" ] || [ -L "$backup" ]; do
-    backup="${path}.dotfiles-backup.${stamp}.${n}"
-    n=$((n + 1))
-  done
-
+  local backup
+  backup="$(backup_name "$path")"
   warn "$path exists; backing up to $backup"
   run mv "$path" "$backup"
 }
@@ -106,7 +113,33 @@ source \"$source\""
     skip "$target already loads the repo (machine additions left alone)"
     return 0
   fi
-  backup_item "$target"
+
+  # A stub written by a clone at another path. Rewrite only its source line:
+  # the rest of the file is the machine's (nvm, pyenv, ...), and backing the
+  # whole file up would drop those lines from the live shell.
+  local old_line backup
+  old_line="$(grep -x 'source ".*/linux/shell/zshrc"' "$target" 2>/dev/null | head -1 || true)"
+  if [ -f "$target" ] && [ -n "$old_line" ]; then
+    backup="$(backup_name "$target")"
+    warn "$target loads the repo from another path ($old_line); repointing it, old file kept in $backup"
+    run cp -p "$target" "$backup"
+    if [ "$WHATIF" -eq 1 ]; then
+      printf '    [what-if] rewrite the source line in %s -> %s\n' "$target" "$source"
+    else
+      # Written through the existing file, so its permissions survive. ENVIRON
+      # rather than awk -v, which would interpret backslashes in the path.
+      NEW_LINE="source \"$source\"" awk '
+        /^source ".*\/linux\/shell\/zshrc"$/ { print ENVIRON["NEW_LINE"]; next }
+        { print }' "$backup" > "$target"
+      ok "$target -> $source (machine lines kept)"
+    fi
+    return 0
+  fi
+
+  if [ -e "$target" ] || [ -L "$target" ]; then
+    backup_item "$target"
+    warn "if that file had machine lines (nvm, pyenv, ...), copy them below the source line of the new $target"
+  fi
   # install_link creates the parent; this must too, or the redirection below
   # fails to open the file and `set -e` aborts the whole install mid-run.
   run mkdir -p "$(dirname "$target")"
@@ -153,6 +186,23 @@ step 'zsh'
 # than a link. See the dependencies step for the KEEP_ZSHRC consequence.
 install_stub "$ROOT/linux/shell/zshrc" "$HOME/.zshrc"
 
+step 'local.zsh'
+# Private values the repo's own functions read (ssm-db's hosts, instance ID,
+# AWS profile). Gitignored; zshrc sources it last. Created once from the
+# example and never touched again -- the same contract as local.ps1 on Windows.
+local_zsh="$ROOT/linux/shell/local.zsh"
+local_example="$ROOT/linux/shell/local.zsh.example"
+if [ -e "$local_zsh" ] || [ -L "$local_zsh" ]; then
+  skip 'local.zsh already exists (left untouched)'
+elif [ ! -f "$local_example" ]; then
+  # A partial copy of the repo. Without this guard cp fails and set -e aborts
+  # the install with $HOME half linked.
+  skip 'local.zsh.example not found; nothing to create local.zsh from'
+else
+  run cp "$local_example" "$local_zsh"
+  [ "$WHATIF" -eq 1 ] || warn "created $local_zsh with placeholder values: edit it before using ssm-db"
+fi
+
 step 'tmux'
 install_link "$ROOT/linux/tmux/upstream/.tmux.conf" "$HOME/.tmux.conf"
 install_link "$ROOT/linux/tmux/tmux.conf.local" "$HOME/.tmux.conf.local"
@@ -160,11 +210,23 @@ install_link "$ROOT/linux/tmux/tmux.conf.local" "$HOME/.tmux.conf.local"
 step 'git'
 # Guarded like every other group: without this, a missing git makes the
 # `run git config` below return 127, `set -e` aborts, and $HOME is left with
-# zsh and tmux linked but git unconfigured and local.sh never created.
+# zsh and tmux linked but git unconfigured.
 if command -v git >/dev/null 2>&1; then
   # [include] instead of replacing ~/.gitconfig, so identity and credential
   # helpers stay out of the repo.
   shared_gitconfig="$ROOT/shared/git/gitconfig"
+
+  # include.path is multi-valued, so a clone that moved leaves its old entry
+  # behind, pointing at nothing (git skips it silently). Drop entries that look
+  # like ours and whose file is gone; anything else is not ours to touch.
+  while IFS= read -r old_include; do
+    case "$old_include" in */shared/git/gitconfig) ;; *) continue ;; esac
+    [ "$old_include" != "$shared_gitconfig" ] || continue
+    [ ! -e "${old_include/#\~/$HOME}" ] || continue
+    warn "include.path $old_include points at nothing; removing it"
+    run git config --global --fixed-value --unset-all include.path "$old_include"
+  done < <(git config --global --get-all include.path 2>/dev/null || true)
+
   if git config --global --get-all include.path 2>/dev/null | grep -qxF "$shared_gitconfig"; then
     skip 'include.path already points at the repo'
   else

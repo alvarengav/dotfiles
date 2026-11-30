@@ -1,0 +1,163 @@
+# Tunnel to a database through AWS SSM port forwarding. The zsh twin of
+# windows/powershell/functions/ssm-db.ps1: same options, same output.
+#
+# Infrastructure details (hostnames, instance ID, AWS profile) do NOT live here:
+# they are read from DOTFILES_SSM and DOTFILES_SSM_HOSTS, defined in
+# linux/shell/local.zsh, which git ignores. See local.zsh.example for the shape.
+#
+#   ssm-db                          -> dev on the default local port
+#   ssm-db --env prod --port 3307   (Windows spelling works too: -env prod -port 3307)
+#   ssm-db prod 3307                -> positionals, in the Windows parameter order
+#   ssm-db --list
+#   ssm-db --dry-run                -> print the command without running it
+#
+# Autoloaded by functions.zsh: this file is the function body.
+
+emulate -L zsh
+
+local usage='Usage: ssm-db [options] [ENV [PORT [REMOTE_PORT [PROFILE [INSTANCE [HOST]]]]]]
+  -e, --env ENV         environment to tunnel to (default: default_env, else dev)
+  -p, --port N           local port (default: local_port, else 15432)
+      --remote-port N    database port (default: remote_port, else 3306)
+      --profile NAME     AWS profile (default: profile; empty = AWS default chain)
+      --instance ID      SSM target instance (default: target)
+      --host HOST        database host, instead of the environment lookup
+  -l, --list             list the configured environments
+  -n, --dry-run          print the aws command without running it
+  -h, --help             show this help
+The Windows spellings work too: -env -port -remotePort -profile -instance
+-host -ListEnvironments -DryRun. Positionals fill the options not given by
+name, in the order above.'
+
+# -E lets options and positionals mix (sdb prod -n), as PowerShell does; -F
+# still rejects an unknown option.
+local -a o_env o_port o_rport o_profile o_target o_host o_list o_dry o_help
+zparseopts -D -E -F -- \
+  e:=o_env       -env:=o_env         env:=o_env \
+  p:=o_port      -port:=o_port       port:=o_port \
+                 -remote-port:=o_rport remotePort:=o_rport \
+                 -profile:=o_profile profile:=o_profile \
+                 -instance:=o_target instance:=o_target \
+                 -host:=o_host       host:=o_host \
+  l=o_list       -list=o_list        ListEnvironments=o_list \
+  n=o_dry        -dry-run=o_dry      DryRun=o_dry \
+  h=o_help       -help=o_help \
+  || { print -ru2 -- "$usage"; return 2 }
+
+# -E leaves the first -- in place; what follows it is positional, never an option.
+local dashdash=${argv[(i)--]}
+(( dashdash <= $# )) && argv[dashdash]=()
+
+# Positionals bind the way the Windows function's do (PowerShell's default
+# positional binding): in parameter declaration order, to the parameters not
+# already given by name. Stored as (source value) pairs, like zparseopts does.
+local slot
+for slot in o_env o_port o_rport o_profile o_target o_host; do
+  (( $# )) || break
+  (( ${#${(P)slot}} )) && continue
+  set -A $slot positional "$1"
+  shift
+done
+
+if (( $# )); then
+  print -ru2 -- "ssm-db: unexpected argument: $1"
+  print -ru2 -- "$usage"
+  return 2
+fi
+
+if (( $#o_help )); then
+  print -r -- "$usage"
+  return 0
+fi
+
+if [[ ${(t)DOTFILES_SSM} != association* ]]; then
+  print -ru2 -- 'ssm-db is not configured: DOTFILES_SSM is not set. Create linux/shell/local.zsh from local.zsh.example (install.sh does it), fill it in, and open a new shell.'
+  return 1
+fi
+
+if [[ ${(t)DOTFILES_SSM_HOSTS} != association* ]] || (( ${#DOTFILES_SSM_HOSTS} == 0 )); then
+  print -ru2 -- 'ssm-db: DOTFILES_SSM_HOSTS is empty. Define at least one environment in local.zsh.'
+  return 1
+fi
+
+if (( $#o_list )); then
+  print -r -- 'Available environments:'
+  local key
+  for key in ${(ko)DOTFILES_SSM_HOSTS}; do
+    print -r -- " - $key: ${DOTFILES_SSM_HOSTS[$key]}"
+  done
+  return 0
+fi
+
+# Defaults come from local.zsh; explicit options win. zparseopts keeps the '='
+# of --port=3307 in the value, hence the #= on every read.
+local env=${o_env[-1]#=}
+[[ -n $env ]] || env=${DOTFILES_SSM[default_env]:-dev}
+local lport=${o_port[-1]#=}
+[[ -n $lport ]] || lport=${DOTFILES_SSM[local_port]:-15432}
+local rport=${o_rport[-1]#=}
+[[ -n $rport ]] || rport=${DOTFILES_SSM[remote_port]:-3306}
+local target=${o_target[-1]#=}
+[[ -n $target ]] || target=${DOTFILES_SSM[target]}
+# An explicit empty --profile '' is honoured: it means the AWS default chain.
+local profile
+if (( $#o_profile )); then profile=${o_profile[-1]#=}; else profile=${DOTFILES_SSM[profile]}; fi
+
+local name value
+for name value in local $lport remote $rport; do
+  if [[ $value != <1-65535> ]]; then
+    print -ru2 -- "ssm-db: $name port must be a number from 1 to 65535, got '$value'."
+    return 1
+  fi
+done
+
+if [[ -z $target ]]; then
+  print -ru2 -- 'ssm-db: missing instance ID. Set DOTFILES_SSM[target] in local.zsh or pass --instance.'
+  return 1
+fi
+
+local host=${o_host[-1]#=}
+if [[ -z $host ]]; then
+  host=${DOTFILES_SSM_HOSTS[$env]}
+  if [[ -z $host ]]; then
+    print -ru2 -- "ssm-db: no host for environment '$env'. Known: ${(j:, :)${(@ko)DOTFILES_SSM_HOSTS}}. Or pass --host."
+    return 1
+  fi
+fi
+
+local params
+printf -v params '{"portNumber":["%s"],"localPortNumber":["%s"],"host":["%s"]}' $rport $lport $host
+
+# No --profile at all when it is empty, so the AWS default chain applies
+# (AWS_PROFILE, then [default]) instead of an empty-profile error.
+local -a cmd=(aws ssm start-session --target $target
+  --document-name AWS-StartPortForwardingSessionToRemoteHost --parameters $params)
+[[ -n $profile ]] && cmd+=(--profile $profile)
+
+print
+print -r -- 'Opening AWS SSM tunnel with:'
+print -r -- " - Environment: $env"
+print -r -- " - Host:        $host"
+print -r -- " - Target:      $target"
+print -r -- " - Profile:     ${profile:-(AWS default)}"
+print -r -- " - Local Port:  $lport"
+print -r -- " - Remote Port: $rport"
+print
+
+if (( $#o_dry )); then
+  print -r -- 'DryRun. Command that would run:'
+  # (q-) quotes only the words that need it: the JSON, not the plain ones.
+  print -r -- "${(j: :)${(@q-)cmd}}"
+  return 0
+fi
+
+if (( ! $+commands[aws] )); then
+  print -ru2 -- 'ssm-db: AWS CLI not found on PATH.'
+  return 1
+fi
+if (( ! $+commands[session-manager-plugin] )); then
+  print -ru2 -- 'ssm-db: session-manager-plugin not found on PATH; aws ssm start-session needs it.'
+  return 1
+fi
+
+"${cmd[@]}"

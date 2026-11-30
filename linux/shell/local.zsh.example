@@ -1,0 +1,23 @@
+# Per-machine values read by this repo's own functions. NOT tracked by git.
+#
+# install.sh creates local.zsh from this file when it is missing; fill in the
+# real values there. zshrc sources it last, so it can override anything.
+#
+# Only values a function in this repo reads belong here: internal hostnames,
+# instance IDs, profiles. Tool bootstrapping (nvm, pyenv, cargo, work
+# variables an external tool reads) does NOT -- it goes in ~/.zshrc below the
+# stub's source line, where each tool's installer writes it anyway.
+
+# Database tunnel over SSM (used by omz-custom/functions/ssm-db).
+typeset -gA DOTFILES_SSM=(
+  profile      my-aws-profile
+  target       i-0000000000000000
+  default_env  dev
+  local_port   15432
+  remote_port  3306
+)
+typeset -gA DOTFILES_SSM_HOSTS=(
+  dev      my-db-dev.xxxxxxxx.us-west-2.rds.amazonaws.com
+  staging  my-db-staging.xxxxxxxx.us-west-2.rds.amazonaws.com
+  prod     my-db-prod.xxxxxxxx.us-west-2.rds.amazonaws.com
+)

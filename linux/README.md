@@ -11,10 +11,13 @@ Run `./install.sh` from the repo root to link all of it; see the root
 linux/
 ├── shell/
 │   ├── zshrc            -> the ~/.zshrc stub sources this
+│   ├── local.zsh        (gitignored) private values the repo's functions read
+│   ├── local.zsh.example
 │   └── omz-custom/      ZSH_CUSTOM points here; oh-my-zsh loads it
 │       ├── aliases.zsh
-│       ├── functions/   (created on first use) one file per function, same
-│       │                convention as windows/powershell
+│       ├── functions.zsh  autoloads everything in functions/
+│       ├── functions/   one file per function, same convention as
+│       │                windows/powershell (ssm-db)
 │       └── plugins/     third-party zsh plugins, as submodules
 ├── tmux/
 │   ├── upstream/        gpakosz/.tmux as a submodule — never edited
@@ -28,8 +31,8 @@ linux/
 the whole repo rather than this directory. It links configuration and installs
 nothing: packages, oh-my-zsh and the login shell are the machine owner's to set
 up, from whatever source they prefer — the lists above are reference, not input.
-`install.sh` warns about anything missing, with the exact command where the
-command is dangerous to get wrong (oh-my-zsh's `KEEP_ZSHRC=yes`).
+`install.sh` warns when zsh or oh-my-zsh is missing, with the exact command for
+oh-my-zsh, where it is dangerous to get wrong (`KEEP_ZSHRC=yes`).
 
 ## zsh only, for now
 
@@ -75,9 +78,10 @@ outside `zshrc`:
 | What | Where |
 | --- | --- |
 | Aliases | `omz-custom/aliases.zsh` — loaded automatically |
-| A new function | `omz-custom/functions/name` — the directory is already on `fpath`; add an `autoload -Uz` line |
+| A new function | `omz-custom/functions/name` — `functions.zsh` autoloads every file there; nothing else changes |
 | A third-party plugin | submodule under `omz-custom/plugins/`, then add its name to `plugins=()` |
-| Machine-specific or private | `~/.zshrc`, below the stub's `source` line — outside the repo entirely. Tool installers (nvm, pyenv, cargo) append there on their own, and `install.sh` never touches anything below that line |
+| A private value a repo function reads | `local.zsh` — gitignored, sourced last by `zshrc`, shape in `local.zsh.example`. The mirror of Windows' `local.ps1`; `install.sh` creates it from the example |
+| Tool bootstrapping | `~/.zshrc`, below the stub's `source` line — outside the repo entirely. Tool installers (nvm, pyenv, cargo) append there on their own, and `install.sh` never touches anything below that line |
 
 `ZSH_CUSTOM` pointing into this repo is what makes the first three work without a
 symlink each, and it keeps them out of `~/.oh-my-zsh/`, which a reinstall discards.
@@ -96,24 +100,43 @@ because Windows uses it.
 
 ## What the configuration expects
 
-Nothing is installed by `install.sh`; this is the reference of what the
-configuration references, so a new machine knows what to install and why.
-The same list, machine-readable, lives in [`packages/apt.txt`](packages/apt.txt).
+Nothing is installed by `install.sh`. Which tools a machine gets, and from
+where (apt, brew, a vendor repo, a version manager), is its owner's choice; the
+configuration is ready for each one and silent about the ones that are absent.
+[`packages/apt.txt`](packages/apt.txt) and [`brew.txt`](packages/brew.txt) list
+the package names as a convenience, not as input.
 
-| Package | Why | Without it |
+**Required**
+
+| Tool | What it enables | Without it |
 | --- | --- | --- |
-| `zsh` | the shell all of `shell/` configures | nothing to configure |
-| `git` | clone, submodules, the `include.path` wiring | `install.sh` skips its git steps |
-| `curl` | the oh-my-zsh install command | you install oh-my-zsh some other way |
-| `tmux` | `tmux/` is its configuration | links exist, unused |
-| `vim` | `zshrc` sets `EDITOR=vim`; vimrc migration incoming | `$EDITOR` points at nothing |
-| `fzf` | the `fzf` plugin in `zshrc` | a startup error on every shell |
-| `bat`, `fd-find` | guarded aliases (`bat`→`batcat`, `fd`→`fdfind`) | aliases stay dormant |
-| `lazydocker` (brew) | the `lzd` alias, guarded | alias stays dormant |
-| `docker` | the `dps` alias and the docker plugins | alias errors when used; plugins are completions-only |
+| `zsh` ≥ 5.8 | the shell all of `shell/` configures (`ssm-db` needs 5.8) | nothing to configure |
+| oh-my-zsh | theme, plugins, everything in `omz-custom/` | the shell starts bare, with a one-line notice |
+| `git` ≥ 2.30 | clone, submodules, the `include.path` wiring, the git aliases | `install.sh` skips its git steps |
 
-Anything else you use daily (ripgrep, jq, node, python, …) is yours: the
-configuration neither needs it nor references it.
+**Optional — install what you use**
+
+| Tool | What it enables | Without it |
+| --- | --- | --- |
+| `curl` | the oh-my-zsh install command | install oh-my-zsh some other way |
+| `tmux` ≥ 2.6 | `tmux/` is its configuration | links exist, unused |
+| `vim` | `zshrc` sets `EDITOR=vim` | `$EDITOR` points at nothing |
+| `fzf` | the `fzf` plugin (Ctrl-R, Ctrl-T) | the plugin is not loaded |
+| `bat`, `fd-find` | aliases `bat`→`batcat`, `fd`→`fdfind` (Debian's names) | the aliases are not defined |
+| `lazydocker` | the `lzd` alias | the alias errors when used |
+| `docker`, docker compose | the `dps` alias, the `docker` and `docker-compose` plugins | `dps` errors when used; the plugins stay silent |
+| `go` | the `golang` plugin | the plugin stays silent |
+| `dotnet` | the `dotnet` plugin (completions) | the plugin stays silent |
+| `git-extras` | the `git-extras` plugin (completions) | the plugin stays silent |
+| `python3` | `als`, from the `aliases` plugin | `als` says python is missing |
+| `aws` CLI v2, `session-manager-plugin` | `ssm-db` / `sdb` | `ssm-db` says which one is missing |
+
+`fzf` is checked against the PATH as it is when `zshrc` runs, before the
+machine lines below the stub: a `fzf` that only brew's `shellenv` puts on PATH
+is not seen. Install it where the system PATH finds it.
+
+Anything else you use daily (node, ripgrep, jq, …) is yours: the configuration
+neither needs it nor references it.
 
 ## WSL
 

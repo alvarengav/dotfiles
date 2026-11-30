@@ -21,15 +21,10 @@ Then edit `windows/powershell/local.ps1` with that machine's values
 
 ## Install on Linux
 
-Dependencies — the configuration references these and nothing else (each one's
-reason is next to its name in [`linux/packages/apt.txt`](linux/packages/apt.txt)):
-
-```
-zsh  git  curl  tmux  vim  fzf      required
-bat  fd-find  lazydocker            optional — guarded aliases, dormant if absent
-```
-
-plus [oh-my-zsh](https://ohmyz.sh). One caveat there: once `~/.zshrc` exists,
+Required: `zsh` ≥ 5.8, `git` ≥ 2.30 and [oh-my-zsh](https://ohmyz.sh). Everything
+else (tmux, vim, fzf, docker, aws, …) is optional: install what you use, from
+whatever source you prefer — [`linux/README.md`](linux/README.md) says what each
+one enables. One caveat with oh-my-zsh: once `~/.zshrc` exists,
 install oh-my-zsh with `KEEP_ZSHRC=yes` or its installer replaces the file —
 `install.sh` warns with the exact command if it is missing.
 
@@ -40,10 +35,12 @@ cd "$HOME/.dotfiles" && ./install.sh
 
 `install.sh` links the configuration into place and installs nothing — what runs
 on the machine is yours to install, from whatever source you prefer. `--what-if`
-previews every action; missing dependencies produce warnings, not failures.
-Machine-specific lines (nvm, pyenv, work variables) live in `~/.zshrc` **below**
-the stub's `source` line, where tool installers append them on their own;
-`install.sh` never touches anything below that line. See
+previews every action; a missing zsh or oh-my-zsh produces a warning, not a
+failure. Then edit `linux/shell/local.zsh` with that machine's values
+(`install.sh` creates it from `local.zsh.example`). Machine-specific lines (nvm,
+pyenv, work variables) live in `~/.zshrc` **below** the stub's `source` line,
+where tool installers append them on their own; `install.sh` never touches
+anything below that line, and if the repo moves it repoints only that line. See
 [`linux/README.md`](linux/README.md) for what goes where.
 
 ## How it works
@@ -110,7 +107,7 @@ match the one above: Linux symlinks never need elevation.
 │   ├── terminal/settings.json
 │   └── packages/                scoop, winget, PowerShell modules
 └── linux/
-    ├── shell/               zshrc, omz-custom/ (ZSH_CUSTOM)
+    ├── shell/               zshrc, local.zsh(.example), omz-custom/ (ZSH_CUSTOM)
     ├── tmux/                oh-my-tmux submodule + our tmux.conf.local
     └── packages/            reference lists (apt.txt, brew.txt) — not installed by install.sh
 ```
@@ -159,12 +156,12 @@ into one generated file at install time and dot-sourcing that instead.
 
 ## What is not tracked
 
-`local.ps1` holds internal hostnames, instance IDs and
+`local.ps1` and `local.zsh` hold internal hostnames, instance IDs and
 machine paths. Both are in `.gitignore` on purpose. Before making this repo public,
 confirm neither leaked:
 
-```powershell
-git log -p -- windows/powershell/local.ps1   # must print nothing
+```sh
+git log -p -- windows/powershell/local.ps1 linux/shell/local.zsh   # must print nothing
 ```
 
 ## Portability notes

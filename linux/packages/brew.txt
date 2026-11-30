@@ -1,5 +1,5 @@
 # Reference list, same contract as apt.txt: install.sh does not read this.
 # Only what apt has no candidate for on Ubuntu.
 
-# the lzd alias points at it; guarded, so absent = dormant
+# the lzd alias points at it; absent, the alias errors only when used
 lazydocker
