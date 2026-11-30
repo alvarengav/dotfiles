@@ -1,0 +1,27 @@
+# Ghostty configuration. ~/.config/ghostty is a symlink to this directory
+# (install.sh), so editing here is editing the live configuration.
+#
+# Ghostty has no profiles like Windows Terminal. They are emulated: each file in
+# profiles/ is one look, and active-profile.local (gitignored, per machine)
+# includes exactly one of them. Switch with the ghostty-profile function:
+#
+#   ghostty-profile            list the profiles, marking the active one
+#   ghostty-profile windows    switch every open window, live
+#
+# Settings here are shared by every profile. A profile can override any of
+# them: config-file includes load after this whole file, so they win.
+
+# New windows open at 95x28 cells, whatever the profile's font size. Ptyxis
+# has its own size, in linux/ptyxis/ptyxis.dconf.
+window-width = 95
+window-height = 28
+
+# Open new windows/tabs in the directory of the focused one.
+window-inherit-working-directory = true
+
+# Ask before closing a window that still runs something.
+confirm-close-surface = true
+
+# The active profile. The ? keeps Ghostty quiet when the file is missing (a
+# fresh clone before install.sh runs); this file's settings apply alone then.
+config-file = ?active-profile.local

@@ -1,0 +1,78 @@
+# Switch Ghostty between the looks in linux/ghostty/profiles/ -- Ghostty's
+# stand-in for Windows Terminal profiles. See linux/ghostty/config.ghostty.
+#
+#   ghostty-profile            list the profiles, marking the active one
+#   ghostty-profile <name>     make <name> active and reload every open window
+#
+# Colors, font and transparency change live in every window. The prompt comes
+# from the shell, so it changes in shells started after the switch -- and in
+# this one after `exec zsh`, because this function also updates its
+# DOTFILES_PROMPT.
+#
+# Autoloaded by functions.zsh: this file is the function body.
+
+emulate -L zsh
+
+local dir="${XDG_CONFIG_HOME:-$HOME/.config}/ghostty"
+local state="$dir/active-profile.local"
+
+if [[ ! -d $dir/profiles ]]; then
+  print -u2 "ghostty-profile: $dir/profiles not found; run the dotfiles install.sh"
+  return 1
+fi
+
+local -a names=($dir/profiles/*.ghostty(N:t:r))
+# The name out of "config-file = profiles/<name>.ghostty".
+# Split into an array first, and filter with (@): inside double quotes, (f)
+# would not split and a bare (M) would match the pattern against the whole file.
+local -a lines
+local active=""
+if [[ -f $state ]]; then
+  lines=(${(f)"$(<$state)"})
+  active="${${(@M)lines:#config-file = *}[1]:t:r}"
+fi
+
+if (( $# == 0 )); then
+  local name
+  for name in $names; do
+    if [[ $name == $active ]]; then print -- "* $name"; else print -- "  $name"; fi
+  done
+  return 0
+fi
+
+if (( $# > 1 )) || [[ $1 == -* ]]; then
+  print -u2 "Usage: ghostty-profile [name]"
+  return 2
+fi
+
+local name="$1"
+if (( ! ${names[(Ie)$name]} )); then
+  print -u2 "ghostty-profile: no profile '$name'. Available: ${(j:, :)names}"
+  return 1
+fi
+
+print -r -- "# Written by ghostty-profile; switch with it rather than by hand.
+# Per machine, so git ignores it (*.local).
+config-file = profiles/$name.ghostty" > "$state" || return 1
+
+# Ghostty exposes its GTK application actions on D-Bus; reload-config is the
+# same action as ctrl+shift+, and applies to every open window. When Ghostty is
+# not running there is nothing to reload: the next launch reads the new file.
+if (( $+commands[gdbus] )) &&
+  gdbus call --session --dest com.mitchellh.ghostty \
+    --object-path /com/mitchellh/ghostty \
+    --method org.gtk.Actions.Activate reload-config '[]' '{}' >/dev/null 2>&1; then
+  print -- "ghostty-profile: $name active; open windows reloaded"
+else
+  print -- "ghostty-profile: $name active; Ghostty applies it on its next start"
+fi
+
+# Mirror the profile's prompt choice into this shell, so `exec zsh` here picks
+# it up. An empty or missing value means the default prompt.
+# (Not named "prompt": that is zsh's alias for PS1.)
+lines=(${(f)"$(<$dir/profiles/$name.ghostty)"})
+local wanted="${${(@M)lines:#env = DOTFILES_PROMPT=*}[1]#env = DOTFILES_PROMPT=}"
+if [[ $wanted != ${DOTFILES_PROMPT:-} ]]; then
+  if [[ -n $wanted ]]; then export DOTFILES_PROMPT="$wanted"; else unset DOTFILES_PROMPT; fi
+  print -- "ghostty-profile: the prompt changes in new tabs; run 'exec zsh' to change it here"
+fi

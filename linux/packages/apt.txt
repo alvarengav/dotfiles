@@ -23,6 +23,8 @@ git
 curl
 # linux/tmux/ is its configuration (>= 2.6)
 tmux
+# linux/ghostty/ is its configuration (Ubuntu >= 26.04 has it in universe)
+ghostty
 # zshrc sets EDITOR=vim
 vim
 # the fzf plugin; zshrc loads it only when fzf is installed

@@ -1,0 +1,52 @@
+# Campbell, Windows Terminal's default color scheme, for Ptyxis -- the same
+# colors as linux/ghostty/themes/Campbell. Ptyxis reads user palettes from
+# ~/.local/share/org.gnome.Ptyxis/palettes, which install.sh links here.
+# Light and Dark are identical: Windows Terminal has one Campbell, dark.
+[Palette]
+Name=Campbell
+
+[Light]
+Foreground=#cccccc
+Background=#0c0c0c
+TitlebarBackground=#1f1f1f
+TitlebarForeground=#ffffff
+Cursor=#ffffff
+Color0=#0c0c0c
+Color1=#c50f1f
+Color2=#13a10e
+Color3=#c19c00
+Color4=#0037da
+Color5=#881798
+Color6=#3a96dd
+Color7=#cccccc
+Color8=#767676
+Color9=#e74856
+Color10=#16c60c
+Color11=#f9f1a5
+Color12=#3b78ff
+Color13=#b4009e
+Color14=#61d6d6
+Color15=#f2f2f2
+
+[Dark]
+Foreground=#cccccc
+Background=#0c0c0c
+TitlebarBackground=#1f1f1f
+TitlebarForeground=#ffffff
+Cursor=#ffffff
+Color0=#0c0c0c
+Color1=#c50f1f
+Color2=#13a10e
+Color3=#c19c00
+Color4=#0037da
+Color5=#881798
+Color6=#3a96dd
+Color7=#cccccc
+Color8=#767676
+Color9=#e74856
+Color10=#16c60c
+Color11=#f9f1a5
+Color12=#3b78ff
+Color13=#b4009e
+Color14=#61d6d6
+Color15=#f2f2f2

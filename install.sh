@@ -207,6 +207,50 @@ step 'tmux'
 install_link "$ROOT/linux/tmux/upstream/.tmux.conf" "$HOME/.tmux.conf"
 install_link "$ROOT/linux/tmux/tmux.conf.local" "$HOME/.tmux.conf.local"
 
+step 'Ghostty'
+# The whole directory, not config.ghostty alone: Ghostty finds custom themes in
+# themes/ next to the config, and the profiles/ includes resolve relative to it.
+install_link "$ROOT/linux/ghostty" "${XDG_CONFIG_HOME:-$HOME/.config}/ghostty"
+# The active profile is per machine, so it is gitignored (*.local) and created
+# here once, as the look of Ubuntu's default terminal. ghostty-profile changes
+# it from then on; install.sh never touches it again.
+active_profile="$ROOT/linux/ghostty/active-profile.local"
+if [ -e "$active_profile" ] || [ -L "$active_profile" ]; then
+  skip 'active-profile.local already exists (left untouched)'
+elif [ ! -d "$ROOT/linux/ghostty/profiles" ]; then
+  skip 'linux/ghostty/profiles not found; no profile to activate'
+elif [ "$WHATIF" -eq 1 ]; then
+  printf '    [what-if] write %s -> profiles/ubuntu.ghostty\n' "$active_profile"
+else
+  printf '%s\n' '# Written by install.sh; switch with ghostty-profile rather than by hand.' \
+    '# Per machine, so git ignores it (*.local).' \
+    'config-file = profiles/ubuntu.ghostty' > "$active_profile"
+  ok "$active_profile -> profiles/ubuntu.ghostty"
+fi
+
+step 'Ptyxis'
+# Ubuntu's default terminal, with the same two looks as Ghostty. The palette is
+# a file Ptyxis reads from its data directory, so it is linked like the rest.
+install_link "$ROOT/linux/ptyxis/palettes" "${XDG_DATA_HOME:-$HOME/.local/share}/org.gnome.Ptyxis/palettes"
+# The profiles live in dconf, which has no file to link: they are loaded from
+# ptyxis.dconf instead, setting only the keys that file names. A failed load
+# (no session bus, a read-only dconf profile) warns rather than aborting, so the
+# rest of the install still happens.
+ptyxis_dconf="$ROOT/linux/ptyxis/ptyxis.dconf"
+if [ ! -f "$ptyxis_dconf" ]; then
+  skip 'linux/ptyxis/ptyxis.dconf not found'
+elif ! command -v ptyxis >/dev/null 2>&1; then
+  skip 'ptyxis not installed; its profiles are not loaded'
+elif ! command -v dconf >/dev/null 2>&1; then
+  skip 'dconf not installed; Ptyxis profiles not loaded'
+elif [ "$WHATIF" -eq 1 ]; then
+  printf '    [what-if] dconf load /org/gnome/Ptyxis/ < %s\n' "$ptyxis_dconf"
+elif dconf load /org/gnome/Ptyxis/ < "$ptyxis_dconf"; then
+  ok "Ptyxis profiles loaded from $ptyxis_dconf"
+else
+  warn "could not load Ptyxis profiles; run: dconf load /org/gnome/Ptyxis/ < $ptyxis_dconf"
+fi
+
 step 'git'
 # Guarded like every other group: without this, a missing git makes the
 # `run git config` below return 127, `set -e` aborts, and $HOME is left with

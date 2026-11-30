@@ -1,0 +1,14 @@
+# The look of Ubuntu's default terminal, Ptyxis, as configured on this machine:
+# the GNOME palette (dark variant) and the system monospace font, which is what
+# Ptyxis uses with use-system-font=true.
+theme = Ptyxis GNOME Dark
+font-family = Ubuntu Mono
+font-size = 13
+cursor-style = block
+window-padding-x = 6
+window-padding-y = 6
+background-opacity = 1
+
+# The prompt: oh-my-zsh's theme from linux/shell/zshrc (ys). An empty value
+# removes the variable, so a shell started here never inherits the Windows one.
+env = DOTFILES_PROMPT=

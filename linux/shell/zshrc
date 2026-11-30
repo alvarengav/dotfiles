@@ -43,11 +43,36 @@ typeset -U path PATH
 # (brew, for one) is not seen, so install it where the system PATH finds it.
 (( $+commands[fzf] )) && plugins+=(fzf)
 
+# The prompt. A Ghostty profile asks for oh-my-posh through DOTFILES_PROMPT
+# (linux/ghostty/profiles/); every other shell keeps ZSH_THEME. Decided here,
+# after ~/.local/bin is on PATH -- where oh-my-posh's installer puts it -- and
+# before oh-my-zsh, which must not load a theme oh-my-posh would draw over.
+# Same rule as fzf above: an oh-my-posh only brew's shellenv puts on PATH is not
+# seen, and the shell keeps ys.
+_dotfiles_omp=0
+if [[ ${DOTFILES_PROMPT:-} == oh-my-posh ]] && (( $+commands[oh-my-posh] )); then
+  _dotfiles_omp=1
+  ZSH_THEME=""
+fi
+
 if [[ -f "$ZSH/oh-my-zsh.sh" ]]; then
   source "$ZSH/oh-my-zsh.sh"
 else
   print -u2 "dotfiles: oh-my-zsh not found at $ZSH; this shell has no theme, plugins, aliases or functions. Install it as the README says."
 fi
+
+# The same theme Windows uses (windows/powershell/10-prompt.ps1), looked up the
+# same way: POSH_THEMES_PATH first, then where oh-my-posh's installer puts the
+# themes on Linux. Without the file, oh-my-posh's default theme.
+if (( _dotfiles_omp )); then
+  _dotfiles_omp_theme="${POSH_THEMES_PATH:-${XDG_CACHE_HOME:-$HOME/.cache}/oh-my-posh/themes}/kushal.omp.json"
+  if [[ -f $_dotfiles_omp_theme ]]; then
+    eval "$(oh-my-posh init zsh --config "$_dotfiles_omp_theme")"
+  else
+    eval "$(oh-my-posh init zsh)"
+  fi
+fi
+unset _dotfiles_omp _dotfiles_omp_theme
 
 # Neovim is not installed on Linux yet. Restore the SSH_CONNECTION split here
 # when shared/nvim/ starts being linked.

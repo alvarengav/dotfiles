@@ -1,0 +1,21 @@
+# The look of Windows Terminal, taken from windows/terminal/settings.json.
+#
+# Windows Terminal's PowerShell profile sets no colorScheme, so it gets
+# Windows Terminal's default, Campbell.
+theme = Campbell
+font-family = CaskaydiaCove Nerd Font Mono
+font-size = 12
+cursor-style = bar
+window-padding-x = 8
+window-padding-y = 8
+
+# settings.json uses opacity 45 with acrylic, which blurs what is behind the
+# window. GNOME gives Ghostty no blur (background-blur works only on KDE), and
+# 45% without blur leaves the text unreadable over a busy desktop, so this is
+# the closest readable value.
+background-opacity = 0.85
+
+# The prompt: oh-my-posh with the same theme as Windows (kushal), instead of
+# oh-my-zsh's ys. Read by linux/shell/zshrc; applies to shells started after the
+# switch.
+env = DOTFILES_PROMPT=oh-my-posh

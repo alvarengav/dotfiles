@@ -19,11 +19,27 @@ REAL_LOCAL_ZSH="$ROOT/linux/shell/local.zsh"
 LOCAL_ZSH_PREEXISTED=0
 { [ -e "$REAL_LOCAL_ZSH" ] || [ -L "$REAL_LOCAL_ZSH" ]; } && LOCAL_ZSH_PREEXISTED=1
 
+# Same for Ghostty's active-profile.local, which install.sh also writes inside
+# the repo. Removed only while it still holds exactly what install.sh writes,
+# never once ghostty-profile has switched it.
+REAL_ACTIVE_PROFILE="$ROOT/linux/ghostty/active-profile.local"
+ACTIVE_PROFILE_PREEXISTED=0
+{ [ -e "$REAL_ACTIVE_PROFILE" ] || [ -L "$REAL_ACTIVE_PROFILE" ]; } && ACTIVE_PROFILE_PREEXISTED=1
+installed_active_profile() {
+  printf '%s\n' '# Written by install.sh; switch with ghostty-profile rather than by hand.' \
+    '# Per machine, so git ignores it (*.local).' \
+    'config-file = profiles/ubuntu.ghostty'
+}
+
 cleanup() {
   [ "${#TEMPDIRS[@]}" -eq 0 ] || rm -rf "${TEMPDIRS[@]}"
   if [ "$LOCAL_ZSH_PREEXISTED" -eq 0 ] &&
     cmp -s "$REAL_LOCAL_ZSH" "$ROOT/linux/shell/local.zsh.example"; then
     rm -f "$REAL_LOCAL_ZSH"
+  fi
+  if [ "$ACTIVE_PROFILE_PREEXISTED" -eq 0 ] &&
+    installed_active_profile | cmp -s - "$REAL_ACTIVE_PROFILE"; then
+    rm -f "$REAL_ACTIVE_PROFILE"
   fi
 }
 trap cleanup EXIT
@@ -35,6 +51,12 @@ trap cleanup EXIT
 # same class of escape: install.sh writes through `git config --global`, which
 # honours GIT_CONFIG_GLOBAL over HOME, so an exported one would send every git
 # config call in this suite into the real global config.
+#
+# dconf ignores HOME entirely: `dconf load` goes through the session's dconf
+# service, which writes the real user database. DCONF_PROFILE pointing at a
+# profile that does not exist gives dconf its null configuration, where every
+# key is read-only, so the Ptyxis step's load fails -- and warns -- instead of
+# rewriting the real terminal's settings.
 fresh_home() {
   FAKE=$(mktemp -d) || {
     echo "FATAL: mktemp -d failed; aborting rather than risk operating on a real path" >&2
@@ -48,6 +70,7 @@ fresh_home() {
   export HOME="$FAKE"
   unset ZSH ZDOTDIR XDG_CONFIG_HOME XDG_DATA_HOME XDG_CACHE_HOME XDG_STATE_HOME \
     GIT_CONFIG_GLOBAL GIT_CONFIG_SYSTEM
+  export DCONF_PROFILE="$FAKE/no-such-dconf-profile"
 }
 
 # Backups are named .<something>.dotfiles-backup.<stamp> -- they are dotfiles, so
@@ -180,6 +203,29 @@ check ".zshrc points at the repo, as a link or as a stub" $?
 check ".tmux.conf resolves into the repo" $?
 [ "$(readlink -f "$FAKE/.tmux.conf.local" 2>/dev/null)" = "$(readlink -f "$ROOT/linux/tmux/tmux.conf.local")" ]
 check ".tmux.conf.local resolves into the repo" $?
+[ "$(readlink -f "$FAKE/.config/ghostty" 2>/dev/null)" = "$(readlink -f "$ROOT/linux/ghostty")" ]
+check "~/.config/ghostty resolves into the repo" $?
+[ -f "$FAKE/.config/ghostty/themes/Campbell" ] && [ -f "$FAKE/.config/ghostty/profiles/windows.ghostty" ]
+check "Ghostty's themes and profiles are reachable through the link" $?
+[ "$(readlink -f "$FAKE/.local/share/org.gnome.Ptyxis/palettes" 2>/dev/null)" = "$(readlink -f "$ROOT/linux/ptyxis/palettes")" ]
+check "Ptyxis' palettes directory resolves into the repo" $?
+
+echo "== Ptyxis: the dconf load never reaches the real database here =="
+
+# The plain run above already went through the Ptyxis step; this one keeps its
+# output. Under the null dconf profile the load must fail and say so -- or the
+# step must skip, on a machine without ptyxis or dconf. Anything else means it
+# wrote somewhere this harness does not control.
+fresh_home
+out="$("$ROOT/install.sh" 2>&1)"
+check "a run with dconf isolated exits clean" $?
+printf '%s\n' "$out" | grep -qE 'could not load Ptyxis profiles|ptyxis not installed|dconf not installed'
+check "the Ptyxis load fails with a warning, or skips" $?
+! printf '%s\n' "$out" | grep -qF 'Ptyxis profiles loaded'
+check "the Ptyxis load never reports success under isolation" $?
+out="$("$ROOT/install.sh" --what-if 2>&1)"
+printf '%s\n' "$out" | grep -qE "\[what-if\] dconf load /org/gnome/Ptyxis/ < $ROOT/linux/ptyxis/ptyxis.dconf|ptyxis not installed|dconf not installed"
+check "--what-if previews the Ptyxis load, or skips" $?
 git config --file "$FAKE/.gitconfig" --get-all include.path 2>/dev/null | grep -qxF "$ROOT/shared/git/gitconfig"
 check "include.path gained the repo's gitconfig" $?
 [ "$(git config --file "$FAKE/.gitconfig" --get core.excludesFile 2>/dev/null)" = "$ROOT/shared/git/ignore" ]
@@ -375,6 +421,50 @@ check "--what-if from a tree with the example exits clean" $?
 check "--what-if creates no local.zsh" $?
 printf '%s\n' "$out" | grep -qF "[what-if] cp $SR/linux/shell/local.zsh.example $SR/linux/shell/local.zsh"
 check "--what-if previews the copy" $?
+
+echo "== Ghostty: the active profile is created once, never overwritten =="
+
+# A scratch root, for the same reason as local.zsh: install.sh writes
+# active-profile.local inside the repo it runs from.
+scratch_ghostty_root() {
+  scratch_root
+  mkdir -p "$SR/linux/ghostty/profiles"
+  cp "$ROOT/linux/ghostty/profiles/"*.ghostty "$SR/linux/ghostty/profiles/"
+}
+
+fresh_home
+scratch_ghostty_root
+out="$("$SR/install.sh" 2>&1)"
+check "a run from a tree with Ghostty profiles exits clean" $?
+installed_active_profile | cmp -s - "$SR/linux/ghostty/active-profile.local"
+check "active-profile.local is created, pointing at the ubuntu profile" $?
+[ -f "$SR/linux/ghostty/profiles/ubuntu.ghostty" ]
+check "the profile it points at exists" $?
+
+echo 'config-file = profiles/windows.ghostty' > "$SR/linux/ghostty/active-profile.local"
+out="$("$SR/install.sh" 2>&1)"
+check "a re-run exits clean" $?
+[ "$(cat "$SR/linux/ghostty/active-profile.local")" = 'config-file = profiles/windows.ghostty' ]
+check "a switched profile survives the re-run" $?
+printf '%s\n' "$out" | grep -qF 'active-profile.local already exists'
+check "the re-run says it left active-profile.local alone" $?
+
+fresh_home
+scratch_ghostty_root
+out="$("$SR/install.sh" --what-if 2>&1)"
+check "--what-if from a tree with Ghostty profiles exits clean" $?
+[ ! -e "$SR/linux/ghostty/active-profile.local" ]
+check "--what-if creates no active-profile.local" $?
+
+# scratch_root alone has no linux/ghostty/: a partial copy must not abort.
+fresh_home
+scratch_root
+out="$("$SR/install.sh" 2>&1)"
+check "a tree without Ghostty profiles exits clean" $?
+printf '%s\n' "$out" | grep -qF 'linux/ghostty/profiles not found'
+check "missing profiles: the active-profile step skips" $?
+[ ! -e "$SR/linux/ghostty/active-profile.local" ]
+check "missing profiles: no active-profile.local is written" $?
 
 echo "== the stub preserves machine-local additions =="
 

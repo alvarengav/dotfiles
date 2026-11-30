@@ -1,0 +1,36 @@
+# Ptyxis (Ubuntu's default terminal) profiles: the same two looks as
+# linux/ghostty/profiles/. install.sh loads this with
+#   dconf load /org/gnome/Ptyxis/ < linux/ptyxis/ptyxis.dconf
+# which sets only the keys below and leaves every other Ptyxis setting alone.
+# Re-running install.sh resets these keys, so change them here, not in the
+# Preferences window. A profile created in that window is dropped from
+# profile-uuids on the next run: add it here to keep it.
+#
+# Font and cursor shape are global in Ptyxis, not per profile, so unlike
+# Ghostty both profiles share them (the system monospace font, a block cursor).
+# Per profile: the palette, the opacity and the prompt.
+
+[/]
+default-columns=uint32 86
+default-rows=uint32 24
+window-size=(uint32 86, uint32 24)
+profile-uuids=['e70531491f118b0e0c3139046a1d16e9', '5d0b1c6f9a2e4c7b8f3d1a6e9c2b4f70']
+default-profile-uuid='e70531491f118b0e0c3139046a1d16e9'
+
+# Ptyxis' own default look: the GNOME palette and the shell's own prompt (ys).
+[Profiles/e70531491f118b0e0c3139046a1d16e9]
+label='Ubuntu'
+palette='gnome'
+opacity=1.0
+use-custom-command=false
+
+# Windows Terminal: Campbell, translucent, oh-my-posh's kushal prompt. Opacity
+# 0.85 rather than Windows' 0.45 for the reason in linux/ghostty/profiles/windows.ghostty.
+# The prompt is asked for the way the Ghostty profile asks: DOTFILES_PROMPT,
+# read by linux/shell/zshrc.
+[Profiles/5d0b1c6f9a2e4c7b8f3d1a6e9c2b4f70]
+label='Windows'
+palette='Campbell'
+opacity=0.85
+use-custom-command=true
+custom-command='env DOTFILES_PROMPT=oh-my-posh zsh'
